@@ -9,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -77,7 +78,7 @@ private record CompraAnomalia(LocalDateTime fecha, double total) {}
     private SegmentoCliente clasificar(Cliente cliente, Actividad actividad) {
         long compras = actividad == null ? 0 : actividad.compras;
         LocalDate ultima = actividad == null ? null : actividad.ultima.toLocalDate();
-        Long dias = ultima == null ? null : Math.max(0, ChronoUnit.DAYS.between(ultima, LocalDate.now()));
+        Long dias = ultima == null ? null : Math.max(0, ChronoUnit.DAYS.between(ultima, LocalDate.now(ZoneId.systemDefault())));
         String segmento, regla;
         if (compras == 0) {
             segmento = "POTENCIAL"; regla = "Sin compras registradas";
@@ -117,7 +118,7 @@ private record CompraAnomalia(LocalDateTime fecha, double total) {}
 
     private Map<Long, ActividadRiesgo> actividadRiesgo() {
         Map<Long, ActividadRiesgo> mapa = new HashMap<>();
-        LocalDateTime desde = LocalDateTime.now().minusDays(VENTANA_DIAS);
+        LocalDateTime desde = LocalDateTime.now(ZoneId.systemDefault()).minusDays(VENTANA_DIAS);
         for (Object[] fila : ventas.actividadRiesgoPorCliente(desde)) {
             Long id = ((Number) fila[0]).longValue();
             long compras = ((Number) fila[1]).longValue();
@@ -171,7 +172,7 @@ private record CompraAnomalia(LocalDateTime fecha, double total) {}
 
     @Transactional(readOnly = true)
     public List<ClienteRiesgo> listarRiesgo() {
-        LocalDateTime fechaCalculo = LocalDateTime.now();
+        LocalDateTime fechaCalculo = LocalDateTime.now(ZoneId.systemDefault());
         Map<Long, ActividadRiesgo> datos = actividadRiesgo();
         Comparator<ClienteRiesgo> orden = Comparator
             .comparingInt((ClienteRiesgo c) -> pesoNivel(c.nivel())).reversed()
