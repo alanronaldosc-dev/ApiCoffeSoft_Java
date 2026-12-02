@@ -14,12 +14,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /** Pruebas de las ramas de éxito y error de los endpoints nuevos de HU-050. */
@@ -33,34 +30,33 @@ class VentaControllerHu050CoverageTest {
     private VentaController controller;
 
     @Test
-    void reportePersonalizadoDevuelve200YDelegacionConFechas() {
-        LocalDate desde = LocalDate.of(2026, 1, 1);
-        LocalDate hasta = LocalDate.of(2026, 1, 31);
+    void reportePorPeriodoDevuelve200YDelega() {
         ReporteVentasDTO esperado = new ReporteVentasDTO();
 
-        when(ventaService.obtenerReporteVentas("personalizado", desde, hasta))
+        when(ventaService.obtenerReporteVentas("mes"))
             .thenReturn(esperado);
 
-        ResponseEntity<?> respuesta =
-            controller.obtenerReporteVentas("personalizado", desde, hasta);
+        ResponseEntity<ReporteVentasDTO> respuesta =
+            controller.obtenerReporteVentas("mes");
 
         assertEquals(HttpStatus.OK, respuesta.getStatusCode());
         assertSame(esperado, respuesta.getBody());
-        verify(ventaService).obtenerReporteVentas("personalizado", desde, hasta);
+        verify(ventaService).obtenerReporteVentas("mes");
     }
 
     @Test
-    void reporteConPeriodoInvalidoDevuelve400ConMensaje() {
-        LocalDate desde = LocalDate.of(2026, 1, 1);
-        LocalDate hasta = LocalDate.of(2026, 1, 31);
-        when(ventaService.obtenerReporteVentas("personalizado", desde, hasta))
-            .thenThrow(new IllegalArgumentException("Rango inválido"));
+    void reportePorPeriodoHoyDevuelve200() {
+        ReporteVentasDTO esperado = new ReporteVentasDTO();
 
-        ResponseEntity<?> respuesta =
-            controller.obtenerReporteVentas("personalizado", desde, hasta);
+        when(ventaService.obtenerReporteVentas("hoy"))
+            .thenReturn(esperado);
 
-        assertEquals(HttpStatus.BAD_REQUEST, respuesta.getStatusCode());
-        assertEquals("Rango inválido", ((Map<?, ?>) respuesta.getBody()).get("mensaje"));
+        ResponseEntity<ReporteVentasDTO> respuesta =
+            controller.obtenerReporteVentas("hoy");
+
+        assertEquals(HttpStatus.OK, respuesta.getStatusCode());
+        assertSame(esperado, respuesta.getBody());
+        verify(ventaService).obtenerReporteVentas("hoy");
     }
 
     @Test
@@ -69,31 +65,32 @@ class VentaControllerHu050CoverageTest {
             new ProductoMasVendidoDTO(5L, "Café", 8L, 240.0)
         );
 
-        when(ventaService.obtenerProductosMasVendidos("semana", null, null))
+        when(ventaService.obtenerProductosMasVendidos("semana"))
             .thenReturn(esperado);
 
-        ResponseEntity<?> respuesta =
-            controller.obtenerProductosMasVendidos("semana", null, null);
+        ResponseEntity<List<ProductoMasVendidoDTO>> respuesta =
+            controller.obtenerProductosMasVendidos("semana");
 
         assertEquals(HttpStatus.OK, respuesta.getStatusCode());
         assertSame(esperado, respuesta.getBody());
-        verify(ventaService).obtenerProductosMasVendidos("semana", null, null);
+        verify(ventaService).obtenerProductosMasVendidos("semana");
     }
 
     @Test
-    void topProductosConRangoInvalidoDevuelve400ConMensaje() {
-        LocalDate desde = LocalDate.of(2026, 2, 10);
-        LocalDate hasta = LocalDate.of(2026, 2, 1);
-        when(ventaService.obtenerProductosMasVendidos("personalizado", desde, hasta))
-            .thenThrow(new IllegalArgumentException("La fecha inicial no puede ser posterior a la final."));
-
-        ResponseEntity<?> respuesta =
-            controller.obtenerProductosMasVendidos("personalizado", desde, hasta);
-
-        assertEquals(HttpStatus.BAD_REQUEST, respuesta.getStatusCode());
-        assertEquals(
-            "La fecha inicial no puede ser posterior a la final.",
-            ((Map<?, ?>) respuesta.getBody()).get("mensaje")
+    void topProductosPorPeriodoMesDevuelve200() {
+        List<ProductoMasVendidoDTO> esperado = List.of(
+            new ProductoMasVendidoDTO(1L, "Café Americano", 20L, 500.0),
+            new ProductoMasVendidoDTO(2L, "Café Latte",     15L, 450.0)
         );
+
+        when(ventaService.obtenerProductosMasVendidos("mes"))
+            .thenReturn(esperado);
+
+        ResponseEntity<List<ProductoMasVendidoDTO>> respuesta =
+            controller.obtenerProductosMasVendidos("mes");
+
+        assertEquals(HttpStatus.OK, respuesta.getStatusCode());
+        assertEquals(2, respuesta.getBody().size());
+        verify(ventaService).obtenerProductosMasVendidos("mes");
     }
 }
