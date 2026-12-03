@@ -135,7 +135,7 @@ class VentaServiceHu050CoverageTest {
         prepararVentasVacias();
         LocalDate hoy = LocalDate.now();
 
-        ReporteVentasDTO reporte = service.obtenerReporteVentas(null, null, null);
+        ReporteVentasDTO reporte = service.obtenerReporteVentas(null);
 
         assertEquals("hoy", reporte.getPeriodo());
         assertEquals(hoy.atStartOfDay(), reporte.getDesde());
@@ -147,7 +147,7 @@ class VentaServiceHu050CoverageTest {
         prepararUsuarioConSucursal();
         prepararVentasVacias();
 
-        ReporteVentasDTO reporte = service.obtenerReporteVentas("  SEMANA  ", null, null);
+        ReporteVentasDTO reporte = service.obtenerReporteVentas("  SEMANA  ");
 
         assertEquals("semana", reporte.getPeriodo());
     }
@@ -160,7 +160,7 @@ class VentaServiceHu050CoverageTest {
         LocalDate lunes = hoy.with(DayOfWeek.MONDAY);
         LocalDate domingo = lunes.plusDays(6);
 
-        ReporteVentasDTO reporte = service.obtenerReporteVentas("semana", null, null);
+        ReporteVentasDTO reporte = service.obtenerReporteVentas("semana");
 
         assertEquals(lunes.atStartOfDay(), reporte.getDesde());
         assertEquals(domingo.atTime(LocalTime.MAX), reporte.getHasta());
@@ -172,7 +172,7 @@ class VentaServiceHu050CoverageTest {
         prepararVentasVacias();
         LocalDate hoy = LocalDate.now();
 
-        ReporteVentasDTO reporte = service.obtenerReporteVentas("anio", null, null);
+        ReporteVentasDTO reporte = service.obtenerReporteVentas("anio");
 
         assertEquals(LocalDate.of(hoy.getYear(), 1, 1).atStartOfDay(), reporte.getDesde());
         assertEquals(LocalDate.of(hoy.getYear(), 12, 31).atTime(LocalTime.MAX), reporte.getHasta());
@@ -183,7 +183,7 @@ class VentaServiceHu050CoverageTest {
         prepararUsuarioConSucursal();
         prepararVentasVacias();
 
-        ReporteVentasDTO reporte = service.obtenerReporteVentas("año", null, null);
+        ReporteVentasDTO reporte = service.obtenerReporteVentas("año");
 
         assertEquals("año", reporte.getPeriodo());
     }
@@ -194,7 +194,7 @@ class VentaServiceHu050CoverageTest {
         prepararVentasVacias();
         YearMonth mes = YearMonth.now();
 
-        ReporteVentasDTO reporte = service.obtenerReporteVentas("mes", null, null);
+        ReporteVentasDTO reporte = service.obtenerReporteVentas("mes");
 
         assertEquals(mes.atDay(1).atStartOfDay(), reporte.getDesde());
         assertEquals(mes.atEndOfMonth().atTime(LocalTime.MAX), reporte.getHasta());
@@ -206,7 +206,7 @@ class VentaServiceHu050CoverageTest {
         prepararVentasVacias();
         YearMonth mesAnterior = YearMonth.now().minusMonths(1);
 
-        ReporteVentasDTO reporte = service.obtenerReporteVentas("mes_anterior", null, null);
+        ReporteVentasDTO reporte = service.obtenerReporteVentas("mes_anterior");
 
         assertEquals(mesAnterior.atDay(1).atStartOfDay(), reporte.getDesde());
         assertEquals(mesAnterior.atEndOfMonth().atTime(LocalTime.MAX), reporte.getHasta());
@@ -271,7 +271,7 @@ class VentaServiceHu050CoverageTest {
         prepararUsuarioConSucursal();
 
         assertThrows(IllegalArgumentException.class, () ->
-            service.obtenerReporteVentas("quincena", null, null)
+            service.obtenerReporteVentas("quincena")
         );
 
         verifyNoInteractions(ventaRepository);
@@ -298,7 +298,7 @@ class VentaServiceHu050CoverageTest {
         prepararUsuarioConSucursal();
 
         assertThrows(IllegalArgumentException.class, () ->
-            service.obtenerProductosMasVendidos("personalizado", LocalDate.of(2026, 2, 1), null)
+            service.obtenerProductosMasVendidos("personalizado")
         );
 
         verifyNoInteractions(ventaRepository);
@@ -324,7 +324,7 @@ class VentaServiceHu050CoverageTest {
         )).thenReturn(List.of(venta));
 
         List<ProductoMasVendidoDTO> resultado =
-            service.obtenerProductosMasVendidos("hoy", null, null);
+            service.obtenerProductosMasVendidos("hoy");
 
         assertEquals(4, resultado.size());
         assertEquals("Producto A", resultado.get(0).getNombre());
@@ -340,7 +340,7 @@ class VentaServiceHu050CoverageTest {
         SecurityContextHolder.clearContext();
 
         assertThrows(RuntimeException.class, () ->
-            service.obtenerReporteVentas("hoy", null, null)
+            service.obtenerReporteVentas("hoy")
         );
 
         verifyNoInteractions(usuarioRepository, ventaRepository);
@@ -352,7 +352,7 @@ class VentaServiceHu050CoverageTest {
             .thenReturn(Optional.empty());
 
         assertThrows(RuntimeException.class, () ->
-            service.obtenerReporteVentas("hoy", null, null)
+            service.obtenerReporteVentas("hoy")
         );
 
         verifyNoInteractions(ventaRepository);
@@ -366,7 +366,7 @@ class VentaServiceHu050CoverageTest {
             .thenReturn(Optional.of(usuario));
 
         assertThrows(IllegalArgumentException.class, () ->
-            service.obtenerReporteVentas("hoy", null, null)
+            service.obtenerReporteVentas("hoy")
         );
 
         verifyNoInteractions(ventaRepository);

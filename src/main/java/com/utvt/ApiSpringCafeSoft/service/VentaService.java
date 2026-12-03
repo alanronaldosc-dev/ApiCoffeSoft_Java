@@ -6,6 +6,7 @@ import com.utvt.ApiSpringCafeSoft.dto.VentaDTO;
 import com.utvt.ApiSpringCafeSoft.dto.VentaDetalleDTO;
 import com.utvt.ApiSpringCafeSoft.dto.ReporteVentasDTO;
 import com.utvt.ApiSpringCafeSoft.dto.ProductoMasVendidoDTO;
+import com.utvt.ApiSpringCafeSoft.dto.PrediccionProductosDTO;
 import com.utvt.ApiSpringCafeSoft.exception.RecursoNoEncontradoException;
 import com.utvt.ApiSpringCafeSoft.model.*;
 import com.utvt.ApiSpringCafeSoft.repository.*;
@@ -23,6 +24,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
@@ -65,6 +67,10 @@ public class VentaService {
         "EN_PROCESO",
         "ENTREGADA"
     );
+
+    private static final int DIAS_HISTORIAL_PREDICCION = 28;
+
+    private static final List<Integer> HORIZONTES_PREDICCION = List.of(7, 30, 90);
 
     // =========================================================
     // CONVERTIR VENTA A DTO
@@ -599,6 +605,13 @@ public class VentaService {
 
     public ReporteVentasDTO obtenerReporteVentas(
             String periodo) {
+        return obtenerReporteVentas(periodo, null, null);
+    }
+
+    public ReporteVentasDTO obtenerReporteVentas(
+            String periodo,
+            LocalDate desdeFecha,
+            LocalDate hastaFecha) {
 
         Usuario usuario = usuarioConSucursal();
 
@@ -609,7 +622,7 @@ public class VentaService {
             usuario.getSucursal().getNombre();
 
         RangoPeriodo rango =
-            calcularRangoPeriodo(periodo);
+            calcularRangoPeriodo(periodo, desdeFecha, hastaFecha);
 
         LocalDateTime desde = rango.desde;
         LocalDateTime hasta = rango.hasta;
@@ -736,6 +749,14 @@ public class VentaService {
 
     public List<ProductoMasVendidoDTO>
             obtenerProductosMasVendidos(String periodo) {
+        return obtenerProductosMasVendidos(periodo, null, null);
+    }
+
+    public List<ProductoMasVendidoDTO>
+            obtenerProductosMasVendidos(
+                    String periodo,
+                    LocalDate desdeFecha,
+                    LocalDate hastaFecha) {
 
         Usuario usuario = usuarioConSucursal();
 
@@ -743,7 +764,7 @@ public class VentaService {
             usuario.getSucursal().getId();
 
         RangoPeriodo rango =
-            calcularRangoPeriodo(periodo);
+            calcularRangoPeriodo(periodo, desdeFecha, hastaFecha);
 
         List<Venta> ventas = ventaRepository
             .findByFechaBetweenAndSucursalId(
@@ -812,6 +833,162 @@ public class VentaService {
             .collect(Collectors.toList());
     }
 
+    public PrediccionProductosDTO obtenerPrediccionProductos(int horizonteDias) {
+
+        if (!HORIZONTES_PREDICCION.contains(horizonteDias)) {
+            throw new IllegalArgumentException(
+                "Horizonte no válido. Usa: 7, 30 o 90 días."
+            );
+        }
+
+        Usuario usuario = usuarioConSucursal();
+        Long sucursalId = usuario.getSucursal().getId();
+
+        LocalDate hoy = LocalDate.now();
+        LocalDate desdeFecha =
+            hoy.minusDays(DIAS_HISTORIAL_PREDICCION - 1L);
+        LocalDate mitadFecha = desdeFecha.plusDays(
+            DIAS_HISTORIAL_PREDICCION / 2L
+        );
+
+        List<Venta> ventas = ventaRepository
+            .findByFechaBetweenAndSucursalId(
+                desdeFecha.atStartOfDay(),
+                hoy.atTime(LocalTime.MAX),
+                sucursalId
+            );
+
+        Map<Long, String> nombres = new LinkedHashMap<>();
+        Map<Long, long[]> historial = new LinkedHashMap<>();
+
+        for (Producto producto :
+                productoRepository.findBySucursalId(sucursalId)) {
+
+            if (producto == null || producto.getId() == null) {
+                continue;
+            }
+
+            nombres.putIfAbsent(producto.getId(), producto.getNombre());
+            historial.putIfAbsent(
+                producto.getId(), new long[] {0L, 0L, 0L}
+            );
+        }
+
+        for (Venta venta : ventas) {
+
+            if (venta.getFecha() == null) {
+                continue;
+            }
+
+            LocalDate fecha = venta.getFecha().toLocalDate();
+
+            for (VentaDetalle detalle : venta.getDetalles()) {
+
+                if (detalle.getProducto() == null
+                        || detalle.getProducto().getId() == null) {
+                    continue;
+                }
+
+                Long productoId = detalle.getProducto().getId();
+                int cantidad = detalle.getCantidad() != null
+                    ? detalle.getCantidad()
+                    : 0;
+
+                long[] fila = historial.computeIfAbsent(
+                    productoId, k -> new long[] {0L, 0L, 0L}
+                );
+
+                nombres.putIfAbsent(
+                    productoId, detalle.getProducto().getNombre()
+                );
+                fila[0] += cantidad;
+
+                if (fecha.isBefore(mitadFecha)) {
+                    fila[1] += cantidad;
+                } else {
+                    fila[2] += cantidad;
+                }
+            }
+        }
+
+        List<PrediccionProductosDTO.Producto> estimados =
+            new ArrayList<>();
+
+        for (Map.Entry<Long, long[]> entry : historial.entrySet()) {
+
+            long[] fila = entry.getValue();
+
+            double promedioDiario = fila[0]
+                / (double) DIAS_HISTORIAL_PREDICCION;
+
+            double factor = calcularFactorTendencia(fila[1], fila[2]);
+
+            long estimadas = Math.max(
+                0L,
+                Math.round(promedioDiario * factor * horizonteDias)
+            );
+
+            estimados.add(new PrediccionProductosDTO.Producto(
+                entry.getKey(),
+                nombres.get(entry.getKey()),
+                fila[0],
+                estimadas
+            ));
+        }
+
+        Comparator<PrediccionProductosDTO.Producto> porEstimadas =
+            Comparator.comparingLong(
+                PrediccionProductosDTO.Producto::getUnidadesEstimadas
+            ).thenComparing(
+                p -> p.getNombre() == null ? "" : p.getNombre(),
+                String.CASE_INSENSITIVE_ORDER
+            );
+
+        List<PrediccionProductosDTO.Producto> masVendidos =
+            estimados.stream()
+                .sorted(porEstimadas.reversed())
+                .limit(5)
+                .collect(Collectors.toList());
+
+        List<PrediccionProductosDTO.Producto> menosVendidos =
+            estimados.stream()
+                .sorted(porEstimadas)
+                .limit(5)
+                .collect(Collectors.toList());
+
+        PrediccionProductosDTO prediccion =
+            new PrediccionProductosDTO();
+
+        prediccion.setHorizonteDias(horizonteDias);
+        prediccion.setHistorialDias(DIAS_HISTORIAL_PREDICCION);
+        prediccion.setEsEstimacion(true);
+        prediccion.setMetodo(
+            "Promedio diario de los últimos 28 días " +
+            "con tendencia atenuada"
+        );
+        prediccion.setSucursalNombre(usuario.getSucursal().getNombre());
+        prediccion.setGeneradoEn(LocalDateTime.now());
+        prediccion.setMasVendidos(masVendidos);
+        prediccion.setMenosVendidos(menosVendidos);
+
+        return prediccion;
+    }
+
+    private double calcularFactorTendencia(
+            long anteriores, long recientes) {
+
+        if (anteriores <= 0L) {
+            return recientes > 0L ? 1.5 : 1.0;
+        }
+
+        double cambio =
+            (recientes - anteriores) / (double) anteriores;
+
+        double factor = 1.0 + cambio * 0.5;
+
+        return Math.max(0.5, Math.min(1.5, factor));
+    }
+
     // =========================================================
     // OBTENER USUARIO AUTENTICADO CON SUCURSAL
     // =========================================================
@@ -860,8 +1037,15 @@ public class VentaService {
 
     private RangoPeriodo calcularRangoPeriodo(
             String periodo) {
+        return calcularRangoPeriodo(periodo, null, null);
+    }
 
-        LocalDate hoy = LocalDate.now();
+    private RangoPeriodo calcularRangoPeriodo(
+            String periodo,
+            LocalDate desdeParam,
+            LocalDate hastaParam) {
+
+        LocalDate hoy = LocalDate.now(ZoneId.systemDefault());
 
         DateTimeFormatter fmtDia =
             DateTimeFormatter.ofPattern(
@@ -893,6 +1077,14 @@ public class VentaService {
                 etiqueta = hoy.format(fmtDia);
                 break;
 
+            case "semana":
+
+                desdeFecha = hoy.with(java.time.DayOfWeek.MONDAY);
+                hastaFecha = desdeFecha.plusDays(6);
+                etiqueta = "Semana " + desdeFecha.format(fmtDia)
+                    + " - " + hastaFecha.format(fmtDia);
+                break;
+
             case "mes":
 
                 desdeFecha =
@@ -921,11 +1113,39 @@ public class VentaService {
                     mesAnterior.format(fmtMes);
                 break;
 
+            case "anio":
+            case "año":
+
+                desdeFecha = LocalDate.of(hoy.getYear(), 1, 1);
+                hastaFecha = LocalDate.of(hoy.getYear(), 12, 31);
+                etiqueta = "Año " + hoy.getYear();
+                break;
+
+            case "personalizado":
+
+                if (desdeParam == null) {
+                    throw new IllegalArgumentException(
+                        "Se requiere la fecha de inicio para el periodo personalizado.");
+                }
+                if (hastaParam == null) {
+                    throw new IllegalArgumentException(
+                        "Se requiere la fecha de fin para el periodo personalizado.");
+                }
+                if (desdeParam.isAfter(hastaParam)) {
+                    throw new IllegalArgumentException(
+                        "La fecha inicial no puede ser posterior a la final.");
+                }
+                desdeFecha = desdeParam;
+                hastaFecha = hastaParam;
+                etiqueta = desdeFecha.format(fmtDia)
+                    + " - " + hastaFecha.format(fmtDia);
+                break;
+
             default:
 
                 throw new IllegalArgumentException(
-                    "Periodo no válido. Usa: hoy, " +
-                    "mes o mes_anterior."
+                    "Periodo no válido. Usa: hoy, semana, " +
+                    "mes, mes_anterior, anio o personalizado."
                 );
         }
 
