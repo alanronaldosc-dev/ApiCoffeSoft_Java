@@ -55,4 +55,19 @@ class VentaControllerPrediccionTest {
             ((Map<?, ?>) respuesta.getBody()).get("mensaje")
         );
     }
+
+    @Test
+    void runtimeExceptionDevuelve400ConMensaje() {
+        when(service.obtenerPrediccionProductos(7)).thenThrow(
+            new RuntimeException("Usuario sin sucursal asignada")
+        );
+
+        ResponseEntity<?> respuesta = controller.obtenerPrediccionProductos(7);
+
+        assertEquals(HttpStatus.BAD_REQUEST, respuesta.getStatusCode());
+        assertEquals(
+            "Usuario sin sucursal asignada",
+            ((Map<?, ?>) respuesta.getBody()).get("mensaje")
+        );
+    }
 }
