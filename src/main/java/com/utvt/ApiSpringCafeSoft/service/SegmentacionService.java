@@ -144,7 +144,7 @@ private record CompraAnomalia(LocalDateTime fecha, double total) {}
         LocalDate primera = datos.primera().toLocalDate();
         long dias = Math.max(0, ChronoUnit.DAYS.between(ultima, hoy));
         long promedioDias = datos.compras() > 1
-            ? ChronoUnit.DAYS.between(primera, datos.ultima()) / (datos.compras() - 1)
+            ? ChronoUnit.DAYS.between(primera, ultima) / (datos.compras() - 1)
             : 0;
         double esperadas = promedioDias > 0 ? 30.0 / promedioDias : datos.compras();
         double caida = esperadas > 0
