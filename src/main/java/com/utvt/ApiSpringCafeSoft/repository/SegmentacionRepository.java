@@ -39,6 +39,7 @@ public interface SegmentacionRepository
         """)
     List<Object[]> actividadRiesgoPorCliente(@Param("desde") LocalDateTime desde);
 
+
     /**
      * HU-060: obtiene las ventas de clientes para detectar anomalías.
      * Excluye ventas canceladas y ordena por cliente y fecha.
@@ -51,4 +52,5 @@ public interface SegmentacionRepository
         ORDER BY v.clienteRutaId ASC, v.fecha ASC
         """)
     List<Object[]> ventasParaDeteccionAnomalias();
+
 }

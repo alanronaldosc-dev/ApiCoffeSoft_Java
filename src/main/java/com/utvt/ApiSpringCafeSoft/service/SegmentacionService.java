@@ -33,6 +33,7 @@ public class SegmentacionService {
     public record ClienteRiesgo(Long clienteId, String nombre, String nivel, String motivo,
         Long diasSinCompra, double caidaFrecuencia, String telefono, String linkGoogleMaps,
         LocalDateTime fechaCalculo, DatosReferencia datosReferencia) {}
+
     // HU-060: resultado de una anomalía detectada.
 public record AnomaliaCliente(
     Long clienteId,
@@ -45,6 +46,7 @@ public record AnomaliaCliente(
 ) {}
 
 private record CompraAnomalia(LocalDateTime fecha, double total) {}
+
 
     private static final int VENTANA_DIAS = 30;
     private record Actividad(long compras, LocalDateTime ultima) {}
@@ -184,6 +186,7 @@ private record CompraAnomalia(LocalDateTime fecha, double total) {}
             .sorted(orden)
             .collect(Collectors.toList());
     }
+
     // HU-060: detección de anomalías en compras de clientes.
 @Transactional(readOnly = true)
 public List<AnomaliaCliente> listarAnomalias() {
@@ -310,4 +313,5 @@ public List<AnomaliaCliente> listarAnomalias() {
 
     return resultado;
 }
+
 }
