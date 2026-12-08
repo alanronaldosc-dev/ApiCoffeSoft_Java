@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
@@ -599,6 +600,13 @@ public class VentaService {
 
     public ReporteVentasDTO obtenerReporteVentas(
             String periodo) {
+        return obtenerReporteVentas(periodo, null, null);
+    }
+
+    public ReporteVentasDTO obtenerReporteVentas(
+            String periodo,
+            LocalDate desdeFecha,
+            LocalDate hastaFecha) {
 
         Usuario usuario = usuarioConSucursal();
 
@@ -609,7 +617,7 @@ public class VentaService {
             usuario.getSucursal().getNombre();
 
         RangoPeriodo rango =
-            calcularRangoPeriodo(periodo);
+            calcularRangoPeriodo(periodo, desdeFecha, hastaFecha);
 
         LocalDateTime desde = rango.desde;
         LocalDateTime hasta = rango.hasta;
@@ -736,6 +744,14 @@ public class VentaService {
 
     public List<ProductoMasVendidoDTO>
             obtenerProductosMasVendidos(String periodo) {
+        return obtenerProductosMasVendidos(periodo, null, null);
+    }
+
+    public List<ProductoMasVendidoDTO>
+            obtenerProductosMasVendidos(
+                    String periodo,
+                    LocalDate desdeFecha,
+                    LocalDate hastaFecha) {
 
         Usuario usuario = usuarioConSucursal();
 
@@ -743,7 +759,7 @@ public class VentaService {
             usuario.getSucursal().getId();
 
         RangoPeriodo rango =
-            calcularRangoPeriodo(periodo);
+            calcularRangoPeriodo(periodo, desdeFecha, hastaFecha);
 
         List<Venta> ventas = ventaRepository
             .findByFechaBetweenAndSucursalId(
@@ -860,8 +876,15 @@ public class VentaService {
 
     private RangoPeriodo calcularRangoPeriodo(
             String periodo) {
+        return calcularRangoPeriodo(periodo, null, null);
+    }
 
-        LocalDate hoy = LocalDate.now();
+    private RangoPeriodo calcularRangoPeriodo(
+            String periodo,
+            LocalDate desdeParam,
+            LocalDate hastaParam) {
+
+        LocalDate hoy = LocalDate.now(ZoneId.systemDefault());
 
         DateTimeFormatter fmtDia =
             DateTimeFormatter.ofPattern(
@@ -893,6 +916,14 @@ public class VentaService {
                 etiqueta = hoy.format(fmtDia);
                 break;
 
+            case "semana":
+
+                desdeFecha = hoy.with(java.time.DayOfWeek.MONDAY);
+                hastaFecha = desdeFecha.plusDays(6);
+                etiqueta = "Semana " + desdeFecha.format(fmtDia)
+                    + " - " + hastaFecha.format(fmtDia);
+                break;
+
             case "mes":
 
                 desdeFecha =
@@ -921,11 +952,39 @@ public class VentaService {
                     mesAnterior.format(fmtMes);
                 break;
 
+            case "anio":
+            case "año":
+
+                desdeFecha = LocalDate.of(hoy.getYear(), 1, 1);
+                hastaFecha = LocalDate.of(hoy.getYear(), 12, 31);
+                etiqueta = "Año " + hoy.getYear();
+                break;
+
+            case "personalizado":
+
+                if (desdeParam == null) {
+                    throw new IllegalArgumentException(
+                        "Se requiere la fecha de inicio para el periodo personalizado.");
+                }
+                if (hastaParam == null) {
+                    throw new IllegalArgumentException(
+                        "Se requiere la fecha de fin para el periodo personalizado.");
+                }
+                if (desdeParam.isAfter(hastaParam)) {
+                    throw new IllegalArgumentException(
+                        "La fecha inicial no puede ser posterior a la final.");
+                }
+                desdeFecha = desdeParam;
+                hastaFecha = hastaParam;
+                etiqueta = desdeFecha.format(fmtDia)
+                    + " - " + hastaFecha.format(fmtDia);
+                break;
+
             default:
 
                 throw new IllegalArgumentException(
-                    "Periodo no válido. Usa: hoy, " +
-                    "mes o mes_anterior."
+                    "Periodo no válido. Usa: hoy, semana, " +
+                    "mes, mes_anterior, anio o personalizado."
                 );
         }
 
